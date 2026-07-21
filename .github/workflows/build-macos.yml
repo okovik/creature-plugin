@@ -44,8 +44,7 @@ jobs:
 
       - name: Build independent plugin validator
         run: |
-          cmake -S pluginval -B pluginval-build -G Xcode \
-            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake -S pluginval -B pluginval-build -G Xcode
           cmake --build pluginval-build --config Release --target pluginval --parallel 3
 
       - name: Ad-hoc sign plugin bundles
