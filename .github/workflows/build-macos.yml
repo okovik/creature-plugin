@@ -1,0 +1,52 @@
+name: Build macOS AU and VST3
+
+"on":
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout CREATURE
+        uses: actions/checkout@v4
+
+      - name: Checkout JUCE
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: 8.0.15
+          path: JUCE
+
+      - name: Configure universal build
+        run: >-
+          cmake -S . -B build -G Xcode
+          -DCREATURE_BUILD_PLUGIN=ON
+          -DJUCE_PATH="$PWD/JUCE"
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build Release
+        run: cmake --build build --config Release --target Creature_All --parallel 3
+
+      - name: Ad-hoc sign plugin bundles
+        run: |
+          codesign --force --deep --sign - "build/Creature_artefacts/Release/VST3/CREATURE.vst3"
+          codesign --force --deep --sign - "build/Creature_artefacts/Release/AU/CREATURE.component"
+
+      - name: Package
+        run: |
+          mkdir -p package/VST3 package/Components
+          ditto "build/Creature_artefacts/Release/VST3/CREATURE.vst3" "package/VST3/CREATURE.vst3"
+          ditto "build/Creature_artefacts/Release/AU/CREATURE.component" "package/Components/CREATURE.component"
+          cp INSTALL-macOS.md package/
+          ditto -c -k --sequesterRsrc --keepParent package CREATURE-macOS-universal.zip
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CREATURE-macOS-universal
+          path: CREATURE-macOS-universal.zip
+          if-no-files-found: error
