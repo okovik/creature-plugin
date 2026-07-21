@@ -3,6 +3,8 @@ name: Build macOS AU and VST3
 "on":
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - "v*"
 
