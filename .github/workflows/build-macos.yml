@@ -9,6 +9,9 @@ name: Build macOS AU and VST3
     tags:
       - "v*"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-14
@@ -123,3 +126,12 @@ jobs:
           name: CREATURE-v0.1.1-macOS-installer
           path: CREATURE-v0.1.1-macOS.pkg
           if-no-files-found: error
+
+      - name: Publish permanent GitHub release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.1
+          name: CREATURE v0.1.1
+          body: Tested macOS installer for CREATURE VST3 and Audio Unit.
+          files: CREATURE-v0.1.1-macOS.pkg
