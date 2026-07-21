@@ -23,21 +23,51 @@ jobs:
           ref: 8.0.15
           path: JUCE
 
+      - name: Checkout pluginval
+        uses: actions/checkout@v4
+        with:
+          repository: Tracktion/pluginval
+          ref: v1.0.4
+          path: pluginval
+
       - name: Configure universal build
         run: >-
           cmake -S . -B build -G Xcode
           -DCREATURE_BUILD_PLUGIN=ON
           -DJUCE_PATH="$PWD/JUCE"
+          -DCREATURE_PLUGINVAL_PATH="$PWD/pluginval"
           -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build Release
-        run: cmake --build build --config Release --target Creature_All --parallel 3
+        run: cmake --build build --config Release --target Creature_All pluginval --parallel 3
 
       - name: Ad-hoc sign plugin bundles
         run: |
           codesign --force --deep --sign - "build/Creature_artefacts/Release/VST3/CREATURE.vst3"
           codesign --force --deep --sign - "build/Creature_artefacts/Release/AU/CREATURE.component"
+
+      - name: Verify bundle signatures and architectures
+        run: |
+          codesign --verify --deep --strict --verbose=2 "build/Creature_artefacts/Release/VST3/CREATURE.vst3"
+          codesign --verify --deep --strict --verbose=2 "build/Creature_artefacts/Release/AU/CREATURE.component"
+          lipo -verify_arch arm64 x86_64 "build/Creature_artefacts/Release/VST3/CREATURE.vst3/Contents/MacOS/CREATURE"
+          lipo -verify_arch arm64 x86_64 "build/Creature_artefacts/Release/AU/CREATURE.component/Contents/MacOS/CREATURE"
+
+      - name: Validate VST3 by loading and processing audio
+        run: |
+          "build/pluginval/pluginval_artefacts/Release/pluginval.app/Contents/MacOS/pluginval" \
+            --strictness-level 5 \
+            --verbose \
+            "build/Creature_artefacts/Release/VST3/CREATURE.vst3"
+
+      - name: Validate Audio Unit with Apple auval
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          ditto "build/Creature_artefacts/Release/AU/CREATURE.component" \
+                "$HOME/Library/Audio/Plug-Ins/Components/CREATURE.component"
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -v aufx Crtr Xmeg
 
       - name: Package
         run: |
