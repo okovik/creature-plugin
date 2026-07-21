@@ -29,18 +29,24 @@ jobs:
           repository: Tracktion/pluginval
           ref: v1.0.4
           path: pluginval
+          submodules: recursive
 
       - name: Configure universal build
         run: >-
           cmake -S . -B build -G Xcode
           -DCREATURE_BUILD_PLUGIN=ON
           -DJUCE_PATH="$PWD/JUCE"
-          -DCREATURE_PLUGINVAL_PATH="$PWD/pluginval"
           -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
           -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build Release
-        run: cmake --build build --config Release --target Creature_All pluginval --parallel 3
+        run: cmake --build build --config Release --target Creature_All --parallel 3
+
+      - name: Build independent plugin validator
+        run: |
+          cmake -S pluginval -B pluginval-build -G Xcode \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build pluginval-build --config Release --target pluginval --parallel 3
 
       - name: Ad-hoc sign plugin bundles
         run: |
@@ -56,7 +62,7 @@ jobs:
 
       - name: Validate VST3 by loading and processing audio
         run: |
-          "build/pluginval/pluginval_artefacts/Release/pluginval.app/Contents/MacOS/pluginval" \
+          "pluginval-build/pluginval_artefacts/Release/pluginval.app/Contents/MacOS/pluginval" \
             --strictness-level 5 \
             --verbose \
             "build/Creature_artefacts/Release/VST3/CREATURE.vst3"
