@@ -22,7 +22,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout CreatureProcessor::makeLayou
     return l;
 }
 
-void CreatureProcessor::prepareToPlay(double sr, int block) { dsp_.prepare(sr, block, getTotalNumOutputChannels()); }
+void CreatureProcessor::prepareToPlay(double sr, int block) {
+    dsp_.prepare(sr, block, juce::jmax(1, getTotalNumOutputChannels()));
+}
 
 bool CreatureProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
     return l.getMainInputChannelSet() == l.getMainOutputChannelSet()
@@ -32,6 +34,16 @@ bool CreatureProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
 
 void CreatureProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) {
     juce::ScopedNoDenormals noDenormals;
+
+    // Some hosts and validators briefly call processBlock while buses are being
+    // reconfigured. Do not dereference channel 0 until a real audio bus exists.
+    const auto inputChannels = getTotalNumInputChannels();
+    const auto outputChannels = getTotalNumOutputChannels();
+    for (int channel = inputChannels; channel < outputChannels; ++channel)
+        b.clear(channel, 0, b.getNumSamples());
+    if (b.getNumChannels() == 0 || outputChannels == 0)
+        return;
+
     creature::Parameters p;
     p.mix = state_.getRawParameterValue("mix")->load();
     p.carrierTranspose = state_.getRawParameterValue("transpose")->load();
@@ -44,8 +56,9 @@ void CreatureProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuff
     p.stereo = state_.getRawParameterValue("stereo")->load();
     p.outputDb = state_.getRawParameterValue("output")->load();
     dsp_.setParameters(p);
-    std::array<float*, 2> ptrs{b.getWritePointer(0), b.getNumChannels() > 1 ? b.getWritePointer(1) : nullptr};
-    dsp_.process(ptrs.data(), b.getNumChannels(), b.getNumSamples());
+    const auto channelsToProcess = juce::jmin(2, b.getNumChannels(), outputChannels);
+    std::array<float*, 2> ptrs{b.getWritePointer(0), channelsToProcess > 1 ? b.getWritePointer(1) : nullptr};
+    dsp_.process(ptrs.data(), channelsToProcess, b.getNumSamples());
 }
 
 juce::AudioProcessorEditor* CreatureProcessor::createEditor() { return new juce::GenericAudioProcessorEditor(*this); }
@@ -56,4 +69,3 @@ void CreatureProcessor::setStateInformation(const void* data, int bytes) {
     if (auto xml = getXmlFromBinary(data, bytes)) state_.replaceState(juce::ValueTree::fromXml(*xml));
 }
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new CreatureProcessor(); }
-
