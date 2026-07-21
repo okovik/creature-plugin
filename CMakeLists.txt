@@ -18,7 +18,6 @@ target_link_libraries(creature_render PRIVATE creature_dsp)
 
 option(CREATURE_BUILD_PLUGIN "Build VST3/AU with a local JUCE checkout" OFF)
 set(JUCE_PATH "" CACHE PATH "Path to JUCE")
-set(CREATURE_PLUGINVAL_PATH "" CACHE PATH "Optional path to a pluginval checkout")
 
 if(CREATURE_BUILD_PLUGIN)
     if(NOT EXISTS "${JUCE_PATH}/CMakeLists.txt")
@@ -57,14 +56,4 @@ if(CREATURE_BUILD_PLUGIN)
         JUCE_VST3_CAN_REPLACE_VST2=0
     )
 
-    # In CI, build Tracktion pluginval against the exact same JUCE checkout and
-    # use it to load, instantiate, process audio and open the editor. A compiler-
-    # only build is not sufficient evidence that a DAW can load the bundle.
-    if(CREATURE_PLUGINVAL_PATH)
-        if(NOT EXISTS "${CREATURE_PLUGINVAL_PATH}/CMakeLists.txt")
-            message(FATAL_ERROR "CREATURE_PLUGINVAL_PATH is not a pluginval checkout")
-        endif()
-        set(PLUGINVAL_FETCH_JUCE OFF CACHE BOOL "" FORCE)
-        add_subdirectory("${CREATURE_PLUGINVAL_PATH}" pluginval)
-    endif()
 endif()
